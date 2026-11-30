@@ -46,3 +46,6 @@ Thumbs.db
 
 # Downloaded course/archive bundles (their extracted project files are tracked)
 HW-*.zip
+
+# extension specific
+NLP-output.*
