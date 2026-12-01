@@ -1,0 +1,175 @@
+# Arabic Medical Question Classification
+
+Homework 1 of the NLP lab (5th year, Artificial Intelligence department). The task is to classify Arabic medical questions collected from altibbi.com into 10 medical categories. The work is scored in a Kaggle competition, on accuracy and macro-F1.
+
+The assignment description is in `توصيف الوظيفة.docx`.
+
+## Task
+
+| | |
+|---|---|
+| Input | One question in Arabic (Modern Standard Arabic mixed with dialects, some Latin terms) |
+| Output | One of 10 categories |
+| Train / validation / test | 58,135 / 7,267 / 7,267 questions |
+| Class imbalance | Largest class is about 4.9 times the smallest |
+
+The categories and their ids (from `label_mapping.csv`):
+
+| id | Category | | id | Category |
+|---|---|---|---|---|
+| 0 | أمراض العيون | | 5 | أمراض الأطفال |
+| 1 | الأمراض الجلدية | | 6 | ارتفاع ضغط الدم |
+| 2 | الطب العام | | 7 | صحة الأسنان |
+| 3 | أمراض نسائية | | 8 | أمراض الدم |
+| 4 | أمراض الغدد الصماء | | 9 | أمراض الجهاز التنفسي |
+
+## Repository contents
+
+| File | What it is |
+|---|---|
+| `HW1_medical_questions.ipynb` | Lab 1: EDA, data quality, preprocessing experiments, TF-IDF baseline, submission, TF-IDF improvements. Runs locally on CPU. |
+| `HW1_transformer_kaggle.ipynb` | Lab 2: fine-tuning a pretrained Arabic BERT model. Runs on Kaggle with a GPU. |
+| `train.csv`, `validation.csv` | Columns `id`, `question`, `category` |
+| `test.csv` | Columns `id`, `question` |
+| `label_mapping.csv` | Category name to label id |
+| `sample_submission.csv` | Submission template (`id`, `category`) |
+| `submission.csv` | Baseline submission produced by Lab 1, section 6 |
+| `pyproject.toml`, `uv.lock`, `.python-version` | Python environment (managed with uv) |
+
+All CSV files are UTF-8 with a byte order mark, so they are read with `encoding='utf-8-sig'`. Questions can contain line breaks.
+
+## Setup
+
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.12.
+
+```bash
+uv sync
+```
+
+Then open `HW1_medical_questions.ipynb` in VS Code or Jupyter, select the `.venv` kernel and run all cells. The NLTK Arabic stop-word list is downloaded on the first run.
+
+To use Jupyter in the browser instead:
+
+```bash
+uv run --with jupyter jupyter lab
+```
+
+## Lab 1: `HW1_medical_questions.ipynb`
+
+| Section | Content |
+|---|---|
+| 0. Setup | Imports, random seed, helper to draw Arabic text in matplotlib |
+| 1. Load the data | The five CSV files |
+| 2. EDA | Class distribution, text length, vocabulary, scripts and symbols, manual reading, duplicates and split overlap |
+| 3. Data quality | Missing values, label problems, text problems, log of every row change |
+| 4. Text preprocessing | Each step tested as an experiment against the same fixed model, then the final pipeline |
+| 5. Baseline model | TF-IDF features, five simple classifiers, per-class report, confusion matrix, error reading |
+| 6. Submission | Refit on train plus validation, write `submission.csv` |
+| 7. Improving the TF-IDF model | Regularization strength, character n-grams, word plus character features, second submission |
+
+### Data cleaning applied
+
+- **Label unification.** The raw `category` column has 14 distinct values, because 5 categories also appear spelled without the hamza (for example `امراض العيون` next to `أمراض العيون`). These are mapped to the official names, leaving 10 classes. The original value is kept in `category_raw`.
+- **Conflicting labels.** 8 training rows whose question text appears with more than one category are dropped (58,135 to 58,127 rows).
+
+### Final preprocessing pipeline
+
+Applied in this order, to train, validation and test alike:
+
+1. Punctuation to space
+2. Lowercase (Latin letters)
+3. Split a digit glued to an Arabic letter (Latin tokens such as `b12` are left intact)
+4. `ة` to `ه`
+5. `ى` to `ي`
+6. ISRI stemming
+7. Removal of the most frequent words
+8. Whitespace cleanup
+
+### Features and model
+
+- TF-IDF bag of words: word unigrams and bigrams, whitespace tokens, `min_df=2`, sublinear term frequency (152,582 features).
+- Baseline classifier: linear SVM with balanced class weights.
+
+### Results on validation
+
+| Model | Train accuracy | Validation accuracy | Validation macro-F1 |
+|---|---|---|---|
+| Majority class | 0.1374 | 0.1373 | 0.0242 |
+| Multinomial Naive Bayes | 0.9536 | 0.8174 | 0.7639 |
+| Logistic Regression | 0.9166 | 0.8519 | 0.8279 |
+| Linear SVM | 0.9963 | 0.8590 | 0.8362 |
+| **Linear SVM (balanced)** | 0.9953 | **0.8602** | **0.8399** |
+
+F1 per class for the baseline:
+
+| Category | F1 | Validation rows |
+|---|---|---|
+| صحة الأسنان | 0.944 | 409 |
+| أمراض العيون | 0.939 | 998 |
+| أمراض نسائية | 0.926 | 994 |
+| أمراض الأطفال | 0.903 | 999 |
+| الأمراض الجلدية | 0.871 | 996 |
+| أمراض الغدد الصماء | 0.844 | 932 |
+| ارتفاع ضغط الدم | 0.835 | 500 |
+| أمراض الجهاز التنفسي | 0.741 | 202 |
+| الطب العام | 0.719 | 995 |
+| أمراض الدم | 0.678 | 242 |
+
+Section 7 (regularization and character n-grams) has not been run yet; its results will be added here.
+
+### Output files
+
+| File | Produced by |
+|---|---|
+| `submission.csv` | Section 6, baseline |
+| `submission_tfidf_v2.csv` | Section 7.4, improved TF-IDF model |
+| `tfidf_val_scores.npy`, `tfidf_test_scores.npy` | Section 7.4, decision scores for blending with Lab 2 |
+
+## Lab 2: `HW1_transformer_kaggle.ipynb`
+
+Fine-tunes a pretrained Arabic BERT model for the same task. It is self-contained: it loads the data, unifies the labels and drops the conflicting rows on its own.
+
+### How to run
+
+1. On the Kaggle competition page, create a new notebook (this attaches the competition data) and import `HW1_transformer_kaggle.ipynb`.
+2. In the notebook settings, set **Accelerator** to GPU and **Internet** to On (needed to download the pretrained model).
+3. Run all cells.
+
+### Settings
+
+| Setting | Value |
+|---|---|
+| Model | `UBC-NLP/MARBERTv2` (alternative in the same cell: `CAMeL-Lab/bert-base-arabic-camelbert-mix`) |
+| Maximum length | 128 tokens |
+| Batch size | 32 |
+| Epochs | 4, best epoch by validation macro-F1 is kept |
+| Learning rate | 2e-5, linear schedule with 10% warmup |
+| Weight decay | 0.01 |
+| Seed | 42 |
+
+Text is cleaned lightly only: diacritics and tatweel removed, repeated letters collapsed, digits split from Arabic letters, whitespace tidied. There is no stemming or stop-word removal here.
+
+The training loop is written in plain PyTorch (mixed precision, gradient clipping), not with the Hugging Face `Trainer`.
+
+### Output files (in `/kaggle/working`)
+
+| File | Content |
+|---|---|
+| `submission_<TAG>.csv` | Test predictions in submission format |
+| `<TAG>_val_probs.npy`, `<TAG>_test_probs.npy` | Class probabilities for blending with Lab 1 |
+| `<TAG>_best.pt` | Weights of the best epoch |
+
+`<TAG>` is derived from the model name, for example `MARBERTv2`.
+
+This notebook has not been run yet; its results will be added here.
+
+## Submission format
+
+A CSV with the columns `id` and `category`, one row per test question, in the order of `sample_submission.csv`. `category` holds the official category name, not the label id.
+
+## Dates
+
+| | |
+|---|---|
+| Phase 1 (EDA, data quality, preprocessing, baseline) | Thursday 26 November 2026 |
+| Competition closes | Thursday 3 December 2026 |
