@@ -167,9 +167,3 @@ This notebook has not been run yet; its results will be added here.
 
 A CSV with the columns `id` and `category`, one row per test question, in the order of `sample_submission.csv`. `category` holds the official category name, not the label id.
 
-## Dates
-
-| | |
-|---|---|
-| Phase 1 (EDA, data quality, preprocessing, baseline) | Thursday 26 November 2026 |
-| Competition closes | Thursday 3 December 2026 |
