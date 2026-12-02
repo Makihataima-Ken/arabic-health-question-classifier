@@ -127,7 +127,16 @@ Section 7 (regularization and character n-grams) has not been run yet; its resul
 
 ## Lab 2: `HW1_transformer_kaggle.ipynb`
 
-Fine-tunes a pretrained Arabic BERT model for the same task. It is self-contained: it loads the data, unifies the labels and drops the conflicting rows on its own.
+Fine-tunes pretrained Arabic BERT models for the same task, trains a short TF-IDF model next to them, and blends all of them into one ensemble. It is self-contained: it loads the data, unifies the labels and drops the conflicting rows on its own.
+
+| Section | Content |
+|---|---|
+| 0–2 | Setup, data loading, light text cleaning |
+| 3. Tokenization | Subword example and question length in tokens, per model |
+| 4. Fine-tuning | Every model in `MODEL_NAMES` is trained in turn; the best epoch's probabilities are kept |
+| 5. TF-IDF model | Word 1-2 grams plus character 2-5 grams, class-balanced linear SVM |
+| 6. Ensemble | Transformers averaged, then the TF-IDF model added with a weight chosen on validation |
+| 7. Submission | One file per transformer and one for the ensemble |
 
 ### How to run
 
@@ -139,10 +148,10 @@ Fine-tunes a pretrained Arabic BERT model for the same task. It is self-containe
 
 | Setting | Value |
 |---|---|
-| Model | `UBC-NLP/MARBERTv2` (alternative in the same cell: `CAMeL-Lab/bert-base-arabic-camelbert-mix`) |
+| Models | `UBC-NLP/MARBERTv2` and `CAMeL-Lab/bert-base-arabic-camelbert-mix` |
 | Maximum length | 128 tokens |
 | Batch size | 32 |
-| Epochs | 4, best epoch by validation macro-F1 is kept |
+| Epochs | 3 per model, best epoch by validation macro-F1 is kept |
 | Learning rate | 2e-5, linear schedule with 10% warmup |
 | Weight decay | 0.01 |
 | Seed | 42 |
@@ -155,13 +164,23 @@ The training loop is written in plain PyTorch (mixed precision, gradient clippin
 
 | File | Content |
 |---|---|
-| `submission_<TAG>.csv` | Test predictions in submission format |
-| `<TAG>_val_probs.npy`, `<TAG>_test_probs.npy` | Class probabilities for blending with Lab 1 |
-| `<TAG>_best.pt` | Weights of the best epoch |
+| `submission_ensemble.csv` | Test predictions of the final blend |
+| `submission_<model>.csv` | Test predictions of each transformer alone |
+| `<model>_val_probs.npy`, `<model>_test_probs.npy` | Class probabilities of each transformer |
+| `ensemble_val_probs.npy`, `ensemble_test_probs.npy` | Class probabilities of the final blend |
 
-`<TAG>` is derived from the model name, for example `MARBERTv2`.
+`<model>` is the short model name, for example `MARBERTv2`.
 
-This notebook has not been run yet; its results will be added here.
+### Results on validation
+
+First run, MARBERTv2 alone, 4 epochs:
+
+| Model | Validation accuracy | Validation macro-F1 |
+|---|---|---|
+| Lab 1 baseline | 0.8602 | 0.8399 |
+| MARBERTv2 | 0.8785 | 0.8586 |
+
+The two-model run and the ensemble have not been run yet; their results will be added here.
 
 ## Submission format
 
