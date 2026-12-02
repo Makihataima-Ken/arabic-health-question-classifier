@@ -28,7 +28,8 @@ The categories and their ids (from `label_mapping.csv`):
 | File | What it is |
 |---|---|
 | `HW1_medical_questions.ipynb` | Lab 1: EDA, data quality, preprocessing experiments, TF-IDF baseline, submission, TF-IDF improvements. Runs locally on CPU. |
-| `HW1_transformer_kaggle.ipynb` | Lab 2: fine-tuning a pretrained Arabic BERT model. Runs on Kaggle with a GPU. |
+| `HW1_transformer_kaggle.ipynb` | Lab 2: fine-tuning pretrained Arabic BERT base models and blending them with TF-IDF. Runs on Kaggle with a GPU. |
+| `HW1_large_models_kaggle.ipynb` | Lab 3: fine-tuning large Arabic BERT models and blending them with the Lab 2 models. Runs on Kaggle with a GPU. |
 | `train.csv`, `validation.csv` | Columns `id`, `question`, `category` |
 | `test.csv` | Columns `id`, `question` |
 | `label_mapping.csv` | Category name to label id |
@@ -180,9 +181,58 @@ First run, MARBERTv2 alone, 4 epochs:
 | Lab 1 baseline | 0.8602 | 0.8399 |
 | MARBERTv2 | 0.8785 | 0.8586 |
 
-The two-model run and the ensemble have not been run yet; their results will be added here.
+Second run, 3 epochs each:
+
+| Model | Validation accuracy | Validation macro-F1 |
+|---|---|---|
+| MARBERTv2 | 0.8788 | 0.8599 |
+| CAMeLBERT-mix | 0.8737 | 0.8545 |
+
+The ensemble results of this run will be added here.
+
+## Lab 3: `HW1_large_models_kaggle.ipynb`
+
+Fine-tunes large Arabic BERT models (24 layers, about 370M parameters) and blends them with the Lab 2 models and a TF-IDF model. Self-contained like Lab 2.
+
+| Section | Content |
+|---|---|
+| 0. Setup | Installs `arabert` and `farasapy`, checks for Java (needed by the Farasa segmenter), settings |
+| 1. Load the data | Same loading, label unification and conflicting-label drop as Labs 1 and 2 |
+| 2. Text preparation | Light cleaning, then the official AraBERT preprocessing (Farasa segmentation for v2) |
+| 3. Tokenization | Question length in tokens per model |
+| 4. Fine-tuning | Gradient accumulation, label smoothing, no weight decay on biases and LayerNorm, collapse check |
+| 5. Evaluation | Comparison with Labs 1 and 2, F1 per class |
+| 6. Blend | Loads attached Lab 2 probabilities, adds a TF-IDF model, averages |
+| 7. Submission | One file per model and one for the blend |
+
+### Models
+
+| Model | Max length | Learning rate | Batch | Epochs |
+|---|---|---|---|---|
+| `aubmindlab/bert-large-arabertv2` (Farasa-segmented input) | 128 | 1.5e-5 | 16 × 2 accumulation | 3 |
+| `aubmindlab/bert-large-arabertv02-twitter` | 64 | 1.5e-5 | 16 × 2 accumulation | 3 |
+
+Both Lab 2 base models can be retrained with the Lab 3 recipe by uncommenting their entries in the settings cell.
+
+### How to run
+
+1. Kaggle notebook with GPU and Internet on, competition data attached. Optionally attach the Lab 2 output (or its `.npy` files as a private dataset) for the blend.
+2. Run all with `SMOKE_TEST = True` (about 15 minutes, 2,000 training questions, 1 epoch) to check the notebook.
+3. Set `SMOKE_TEST = False` and use **Save Version → Save & Run All (Commit)**. About 2.5 hours for the two large models.
+
+### Output files
+
+| File | Content |
+|---|---|
+| `submission_blend.csv` | Test predictions of the final blend |
+| `submission_<model>.csv` | Test predictions of each model trained in this run |
+| `<model>_val_probs.npy`, `<model>_test_probs.npy` | Class probabilities of each model trained in this run |
+| `blend_val_probs.npy`, `blend_test_probs.npy` | Class probabilities of the final blend |
+| `lab3_history.csv` | Loss and validation scores per epoch |
+
+This notebook has not been run yet; its results will be added here.
 
 ## Submission format
 
-A CSV with the columns `id` and `category`, one row per test question, in the order of `sample_submission.csv`. `category` holds the official category name, not the label id.
+A CSV with the columns `id` and `category`, one row per test question, in the order of `sample_submission.csv`. `category` holds the label id (0–9) from `label_mapping.csv`, not the category name. Kaggle rejects names with `Evaluation Exception: The input string 'أمراض' was not in a correct format`.
 
