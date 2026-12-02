@@ -29,7 +29,8 @@ The categories and their ids (from `label_mapping.csv`):
 |---|---|
 | `HW1_medical_questions.ipynb` | Lab 1: EDA, data quality, preprocessing experiments, TF-IDF baseline, submission, TF-IDF improvements. Runs locally on CPU. |
 | `HW1_transformer_kaggle.ipynb` | Lab 2: fine-tuning pretrained Arabic BERT base models and blending them with TF-IDF. Runs on Kaggle with a GPU. |
-| `HW1_large_models_kaggle.ipynb` | Lab 3: fine-tuning large Arabic BERT models and blending them with the Lab 2 models. Runs on Kaggle with a GPU. |
+| `HW1_large_models_kaggle.ipynb` | Lab 3: fine-tuning large Arabic BERT models and MARBERTv2 with several seeds, and blending them with the Lab 2 models. Runs on Kaggle with a GPU. |
+| `HW1_dapt_kaggle.ipynb` | Lab 4: domain-adaptive pretraining of MARBERTv2 (masked-language modelling on the question text). Its output is fine-tuned in Lab 3. Runs on Kaggle with a GPU. |
 | `train.csv`, `validation.csv` | Columns `id`, `question`, `category` |
 | `test.csv` | Columns `id`, `question` |
 | `label_mapping.csv` | Category name to label id |
@@ -196,7 +197,7 @@ Fine-tunes large Arabic BERT models (24 layers, about 370M parameters) and blend
 
 | Section | Content |
 |---|---|
-| 0. Setup | Installs `arabert` and `farasapy`, checks for Java (needed by the Farasa segmenter), settings |
+| 0. Setup | Installs `arabert` and `farasapy`, checks for Java, copies the Farasa jar files from the farasapy GitHub repository (the official download server `farasa-api.qcri.org` was unreachable), settings |
 | 1. Load the data | Same loading, label unification and conflicting-label drop as Labs 1 and 2 |
 | 2. Text preparation | Light cleaning, then the official AraBERT preprocessing (Farasa segmentation for v2) |
 | 3. Tokenization | Question length in tokens per model |
@@ -211,26 +212,70 @@ Fine-tunes large Arabic BERT models (24 layers, about 370M parameters) and blend
 |---|---|---|---|---|
 | `aubmindlab/bert-large-arabertv2` (Farasa-segmented input) | 128 | 1.5e-5 | 16 × 2 accumulation | 3 |
 | `aubmindlab/bert-large-arabertv02-twitter` | 64 | 1.5e-5 | 16 × 2 accumulation | 3 |
+| `UBC-NLP/MARBERTv2`, 3 runs (seeds 42, 43, 44) | 128 | 3e-5 | 32 | 3 |
 
-Both Lab 2 base models can be retrained with the Lab 3 recipe by uncommenting their entries in the settings cell.
+An entry with a `seed` key trains the same model again; its file names get the seed (`MARBERTv2-s43`). Runs of one model are averaged in the evaluation, the blend and the submissions. If a run does not learn (macro-F1 below 0.3 after epoch 1), it is retried with the seed plus 100.
+
+Commented entries in the settings cell: `bert-large-arabertv02` (no Farasa), MARBERTv2 after Lab 4 (`MARBERTv2-dapt`, 3 seeds) and CAMeLBERT-mix with the Lab 3 recipe.
+
+In the blend, runs of one model count as one model. Models listed in `BLEND_SKIP`, or with validation macro-F1 below 0.3, are left out. Probability files whose names start with `ensemble` or `blend` are not loaded.
 
 ### How to run
 
 1. Kaggle notebook with GPU and Internet on, competition data attached. Optionally attach the Lab 2 output (or its `.npy` files as a private dataset) for the blend.
 2. Run all with `SMOKE_TEST = True` (about 15 minutes, 2,000 training questions, 1 epoch) to check the notebook.
-3. Set `SMOKE_TEST = False` and use **Save Version → Save & Run All (Commit)**. About 2.5 hours for the two large models.
+3. Set `SMOKE_TEST = False` and use **Save Version → Save & Run All (Commit)**. About 3.3 hours: 2.5 for the two large models, about 16 minutes per MARBERTv2 run.
+4. Optional second run after Lab 4: comment out the entries already trained, uncomment the `MARBERTv2-dapt` entries, attach the Lab 4 output and the first run's output, commit again.
 
 ### Output files
 
 | File | Content |
 |---|---|
 | `submission_blend.csv` | Test predictions of the final blend |
-| `submission_<model>.csv` | Test predictions of each model trained in this run |
-| `<model>_val_probs.npy`, `<model>_test_probs.npy` | Class probabilities of each model trained in this run |
+| `submission_<run>.csv` | Test predictions of each run trained here |
+| `submission_<model>_seed_avg.csv` | Test predictions of a model trained with several seeds, runs averaged |
+| `<run>_val_probs.npy`, `<run>_test_probs.npy` | Class probabilities of each run trained here |
 | `blend_val_probs.npy`, `blend_test_probs.npy` | Class probabilities of the final blend |
 | `lab3_history.csv` | Loss and validation scores per epoch |
 
-This notebook has not been run yet; its results will be added here.
+`<run>` is the short model name, plus `-s<seed>` for entries with a seed.
+
+### Results
+
+Smoke test only so far (2,000 training questions, 1 epoch, not comparable with Lab 2): it ran end to end with the Farasa files from GitHub. Full-run results will be added here.
+
+## Lab 4: `HW1_dapt_kaggle.ipynb`
+
+Domain-adaptive pretraining: MARBERTv2 continues its masked-language-model pretraining on the competition questions before it is fine-tuned in Lab 3.
+
+| Section | Content |
+|---|---|
+| 0. Setup | Imports, settings |
+| 1. Text | Same light cleaning as Lab 3, duplicates removed, 2,000 questions held out |
+| 2. Masked-language-model data | 15% of tokens chosen per batch (80% `[MASK]`, 10% random, 10% unchanged); fixed masks for the held-out questions |
+| 3. Continued pretraining | Held-out loss and perplexity before and after each epoch |
+| 4. Save | Adapted encoder with the original MARBERTv2 pooler, plus tokenizer, saved to `MARBERTv2-dapt/` |
+
+| Setting | Value |
+|---|---|
+| Text (`DAPT_TEXT`) | `'train'`: training questions only (default). `'all'`: training, validation and test questions, text only |
+| Epochs | 2 |
+| Maximum length | 128 tokens |
+| Batch size | 32 |
+| Learning rate | 5e-5, linear schedule with 6% warmup |
+
+### How to run
+
+1. Kaggle notebook with GPU and Internet on, competition data attached.
+2. Run all with `SMOKE_TEST = True`, then set it to `False` and commit. About 1 hour (estimate).
+3. In Lab 3, attach this notebook's output and uncomment the `MARBERTv2-dapt` entries.
+
+### Output files
+
+| File | Content |
+|---|---|
+| `MARBERTv2-dapt/` | Adapted model and tokenizer, loaded by Lab 3 |
+| `dapt_history.csv` | Training loss, held-out loss and perplexity per epoch |
 
 ## Submission format
 
