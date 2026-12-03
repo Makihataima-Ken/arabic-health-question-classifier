@@ -267,8 +267,20 @@ Domain-adaptive pretraining: MARBERTv2 continues its masked-language-model pretr
 ### How to run
 
 1. Kaggle notebook with GPU and Internet on, competition data attached.
-2. Run all with `SMOKE_TEST = True`, then set it to `False` and commit. About 1 hour (estimate).
+2. Run all with `SMOKE_TEST = True`, then set it to `False` and commit. About 16 minutes (8 minutes per epoch).
 3. In Lab 3, attach this notebook's output and uncomment the `MARBERTv2-dapt` entries.
+
+### Results
+
+`DAPT_TEXT = 'train'`: about 56,100 training questions (1,754 batches of 32), 2,000 held out.
+
+| Epoch | Training loss | Held-out loss | Held-out perplexity | Minutes |
+|---|---|---|---|---|
+| 0 (before) | | 4.165 | 64.4 | |
+| 1 | 3.371 | 3.011 | 20.3 | 7.9 |
+| 2 | 2.935 | 2.851 | 17.3 | 8.1 |
+
+The effect on classification is measured in Lab 3 (`MARBERTv2-dapt` against plain MARBERTv2, same seeds).
 
 ### Output files
 
