@@ -1,117 +1,116 @@
-# Handoff: Arabic Medical Question Classification (HW1, NLP lab)
+# Handoff: Arabic medical question classification (HW1)
 
-Context for a coding agent picking up this project. Written 3 Dec 2026. `README.md` describes every notebook in detail; this file adds the rules, the state of the work, the findings so far and the open tasks.
+Working handoff for a coding agent or student continuing the project. Updated 4 Dec 2026. It records the repository state, the experiments, and the competition scores reported by the student. The diagnostic notebook is currently running on Kaggle; its results have not been provided yet.
 
-## 1. Rules that constrain the agent
+## Assignment and working rules
 
-These come from the assignment (`توصيف الوظيفة.docx`). They outrank anything else in this file.
+- The assignment is in `توصيف الوظيفة.docx`. Coding agents are allowed, but the student must understand all code for the oral exam. Use plain, commented code and explain changes to the student.
+- The assignment forbids using AI to write the student's conclusions, observations, or justifications. Do not fill notebook conclusion cells; the student writes those. Discussing experiments in chat and recording factual results in this handoff is allowed. The README should contain facts and numbers, not agent-authored interpretations.
+- Work is in groups of two or three. The handoff previously recorded an extension to Saturday night, 5 Dec 2026; verify any later changes with the student.
+- Do not commit to git unless the student asks. Do not overwrite locally saved executed notebook output just to change its source; preserve the user's work.
+- For a new or changed Kaggle notebook, start with `SMOKE_TEST = True`, then run the full experiment with `False`. Smoke scores and smoke submissions are not valid competition results.
 
-- Coding agents are allowed, but the student must understand 100% of the code. There is an oral exam on it. Keep code plain and readable, comment what each step does, and explain changes in chat.
-- **It is forbidden to use AI to write the conclusions, observations or justifications.** Every notebook section ends with a markdown cell `**Conclusion:** _write your own_`. Never fill these cells. The README states facts and numbers only, never interpretations. Explaining results to the student in chat is fine; the student writes the conclusions.
-- Work in groups of 2 or 3. Deadline: Saturday night, 5 Dec 2026 (it was extended).
+## Data and evaluation
 
-## 2. Task and data
+- The task is to classify Arabic medical questions collected from altibbi.com into ten categories. CSV sizes are 58,135 train, 7,267 validation, and 7,267 test rows. Read using `encoding='utf-8-sig'`; questions can include line breaks.
+- Normalize the five category spelling variants using `label_mapping.csv`. Within the training split, eight rows in four exact whitespace-normalized question groups have conflicting labels and are removed, leaving 58,127 rows. Same-label duplicates remain.
+- Submission format is exactly `id,category`, where `category` is the numeric label ID 0–9. Preserve test/sample-submission ID order. Kaggle rejects category names.
+- The assignment mentions accuracy and macro-F1. The student has reported the leaderboard's single numeric score but its exact metric and public/private split have not been independently verified here. Do not assume the public score uses all 7,267 test rows or that the final ranking must match it.
+- Nine validation questions match retained training questions after whitespace normalization; five have matching unified labels and four have conflicting labels. Do not delete rows from `validation.csv`: previously saved probabilities assume its exact row order and length. Lab 8 reports an additional score excluding the nine rows using a mask; its epoch selection still used full validation. Near-duplicate or external-pretraining overlap is not resolved by that mask.
+- The validation set has been reused for checkpoint selection, blend weights, and experiment choices. Even the later tune/check halves are not pristine holdouts. Final-fit models use validation labels for training, so they have no independent validation score.
 
-- Classify Arabic medical questions from altibbi.com into 10 categories. Scored in a Kaggle competition on accuracy and macro-F1.
-- Train / validation / test: 58,135 / 7,267 / 7,267 questions. All CSVs are UTF-8 with a BOM: read them with `encoding='utf-8-sig'`. Questions can contain line breaks.
-- The raw `category` column has 14 values. Five categories also appear spelled without the hamza; these are mapped to the 10 official names in `label_mapping.csv`.
-- 8 training rows whose question text appears with more than one category are dropped, leaving 58,127.
-- **Submission format:** columns `id, category`, where `category` is the **label id (0–9)**, not the name. Kaggle rejects names with `Evaluation Exception: The input string 'أمراض' was not in a correct format.` Every notebook now writes ids and asserts it.
+## Competition submissions and reported scores
 
-## 3. Environment and how the work is done
+These scores were reported by the student; the repo does not contain Kaggle's scoring results or all submission CSVs. The leaderboard leader was reported as **0.89102**, at the time discussed.
 
-- Windows 11, PowerShell and Git Bash. The Python environment is managed with `uv` (`uv sync`). Lab 1 runs locally on CPU; Labs 2 to 4 run on Kaggle (GPU, Internet on).
-- On this machine the previous agent could **not run Python**: Application Control blocks it. The notebooks were never executed locally by the agent. The `.ipynb` files were edited with small Node.js scripts that load the notebook JSON, replace exact text in the cell sources (failing if the text is not found exactly once), and write the JSON back. Those scripts lived in a temporary folder and are not in the repo.
-- **The workflow:** the agent edits the notebooks in the repo. The student imports them into Kaggle, runs them, and pastes the output back. The agent explains the results and makes the next change. Always ask for a `SMOKE_TEST = True` run before a long commit.
+| Submission / approach | Reported Kaggle score | Notes |
+|---|---:|---|
+| `submission_blend.csv` from the DAPT run of Lab 3 | 0.88076 | Three DAPT MARBERTv2 seeds plus TF-IDF; TF-IDF weight 0.70. |
+| `submission_lab5_final_fit.csv` | **0.88116** | Highest student-reported score so far. Three DAPT MARBERT seeds plus Lab 5 TF-IDF, refit on train + validation. |
+| `submission_lab7_medical_with_lab5_final.csv` | 0.87958 | An earlier run blended train-only single-seed vioBERT with Lab 5 final-fit predictions. |
+| `submission_lab7_medical_final_fit_blend.csv` | 0.88113 | A later run combined a train + validation vioBERT model with Lab 5 final-fit predictions. Its selected epoch and weight differ from the earlier Lab 7 run, so the scores are not an isolated comparison of final fitting. |
+| `submission_lab8_viobert_final_fit.csv` | 0.87922 | Three vioBERT seeds plus TF-IDF, fit on train + validation. |
 
-**Kaggle notes learned the hard way:**
-- The competition page has no Code tab. Create a notebook and attach the competition data with Add Input.
-- Only **Save Version → Save & Run All (Commit)** produces output files that can be downloaded or attached to another notebook. Files written to `/kaggle/working` in an interactive session are lost when the session stops.
-- An attached notebook input is pinned to one version. Remove and re-add it after a new commit.
-- `farasa-api.qcri.org` (where `farasapy` downloads the Farasa jar files) was unreachable from Kaggle. Lab 3 downloads the same jars from the farasapy GitHub repository (`raw.githubusercontent.com/MagedSaeed/farasapy/toolkit-bins-released/farasa/farasa_bin/`). This worked in the smoke test.
+Keep the Lab 5 final-fit submission as the current best reported reference. A Kaggle public leaderboard can use only part of the test set; small score differences should not be treated as conclusive. Confirm the competition's final-submission selection rules before the deadline.
 
-## 4. Notebooks and their state
+## Notebooks and current state
 
-| Notebook | What it does | State |
+| Lab | Notebook | State |
 |---|---|---|
-| `HW1_medical_questions.ipynb` (Lab 1) | EDA, data quality, preprocessing experiments, TF-IDF baseline, submission, TF-IDF improvements | Sections 0–6 run. **Section 7** (regularization, character n-grams, `submission_tfidf_v2.csv`, `tfidf_*_scores.npy`) **not run yet**. |
-| `HW1_transformer_kaggle.ipynb` (Lab 2) | Fine-tunes MARBERTv2 and CAMeLBERT-mix (plain PyTorch loop), TF-IDF model, ensemble, submissions | Training run done (results below). The output of the section 6 ensemble was **never shared** by the student. |
-| `HW1_large_models_kaggle.ipynb` (Lab 3) | Large AraBERT models plus MARBERTv2 × 3 seeds with an improved recipe; blend with all earlier models | Smoke test passed. **Unknown whether the full run (run 1) was committed**: ask. Last edit (finding attached files) not yet tested. |
-| `HW1_dapt_kaggle.ipynb` (Lab 4) | Domain-adaptive pretraining: masked-language modelling of MARBERTv2 on the training questions; saves `MARBERTv2-dapt/` | Full training ran **interactively** (results below), so its output was not kept. Needs a **commit** before Lab 3 can attach it. |
+| 1 | `HW1_medical_questions.ipynb` | Executed EDA, cleaning, preprocessing comparison and classical baseline. The heavy word pipeline has stemming and normalization; later transformer labs do not use that full pipeline. Section 7 was previously not run; check its current cell outputs if needed. |
+| 2 | `HW1_transformer_kaggle.ipynb` | Source notebook for MARBERTv2/CAMeLBERT fine-tuning and ensemble. The local copy currently has no saved outputs. Earlier validation results are below. |
+| 3 | `HW1_large_models_kaggle.ipynb` | The current local notebook contains the executed three-seed DAPT run and outputs. The Kaggle committed version supplied the `MARBERTv2-dapt-s{42,43,44}_val_probs.npy` and `_test_probs.npy` files used by later labs. An earlier separate model-blending run was reported by the student to perform worse than the DAPT seeds + TF-IDF blend; its detailed scores were not supplied. |
+| 4 | `HW1_dapt_kaggle.ipynb` | Source for continued masked-language-model pretraining of MARBERTv2. The local notebook has no saved outputs, but the committed Kaggle model was successfully attached and used by later runs. |
+| 5 | `HW1_improved_blend_kaggle.ipynb` | Executed. Tests SVM settings, calibration, four-epoch DAPT and optional final fit. Its final-fit submission is the current best. The committed Kaggle output contains `lab5_selected_val_probs.npy`, `lab5_selected_test_probs.npy`, and `lab5_final_test_probs.npy`. |
+| 6 | `HW1_retrieval_kaggle.ipynb` | Executed word/character TF-IDF nearest-neighbor experiment. Selected retrieval weight was 0.0; the generated final-fit retrieval submission therefore has the same predictions as its Lab 5 final-fit input. |
+| 7 | `HW1_medical_checkpoint_kaggle.ipynb` | Executed single-seed `Vionex-digital/vioBERT-v3`, train-only and final-fit blends. Both leaderboard submissions scored below Lab 5. See the checkpoint provenance warning below. |
+| 8 | `HW1_viobert_three_seeds_kaggle.ipynb` | Executed three-seed vioBERT replacement and final fit; its final-fit submission scored 0.87922. |
+| 9 | `HW1_diagnostics_kaggle.ipynb` | Student is currently running it on Kaggle. The local notebook has no outputs yet. Wait for the student to add the completed notebook before reporting results. |
 
-### Lab 3 details worth knowing
+### Notebook details and saved artifacts
 
-- **Recipe:** gradient accumulation (16 × 2 for large models), label smoothing 0.1, no weight decay on biases and LayerNorm, linear warmup 10%, AMP, gradient clipping, best epoch by validation macro-F1.
-- **Collapse check:** if macro-F1 after epoch 1 is below `COLLAPSE_F1 = 0.3`, the run is retried with seed + 100. The check is off in smoke mode.
-- **`MODELS` list in the settings cell:**
-  - active: `aubmindlab/bert-large-arabertv2` (Farasa-segmented input), `aubmindlab/bert-large-arabertv02-twitter` (max_len 64), and `UBC-NLP/MARBERTv2` with seeds 42, 43 and 44 (lr 3e-5, batch 32);
-  - commented out: `bert-large-arabertv02` (fallback without Farasa), three `MARBERTv2-dapt` entries using `attached_model('MARBERTv2-dapt')`, and CAMeLBERT-mix.
-- **Run names:** an entry with a `seed` key gets the run name `<model>-s<seed>`, for example `MARBERTv2-s43`. Probabilities are saved as `<run>_val_probs.npy` and `<run>_test_probs.npy`.
-- **Section 5:** adds a "seeds averaged" row for each model trained with several seeds.
-- **Section 6 (blend):**
-  - Loads every `*_val_probs.npy` under `/kaggle/input`, skipping names that start with `ensemble` or `blend`.
-  - Averages the runs of each model, so each model counts once.
-  - Drops models listed in `BLEND_SKIP` and models with macro-F1 below 0.3.
-  - Averages the remaining models, then adds a TF-IDF SVM with a weight chosen on validation (optimistic on validation; the leaderboard is the honest check).
-- **Section 7:** one submission per run, one `submission_<model>_seed_avg.csv` per model with several seeds, and `submission_blend.csv`.
-- **Uncommitted change in git:** `find_files()` uses `os.walk(followlinks=True)` instead of `rglob`, and `attached_model()` lists the mounted folders when the model is missing. Reason: the student attached Lab 4 and still got `MARBERTv2-dapt not found under /kaggle/input`. The most likely cause is that Lab 4 had no committed output.
+- Lab 3 DAPT recipe uses seeds 42, 43 and 44, learning rate `3e-5`, batch size 32, label smoothing 0.1, 10% warmup, AdamW without decay on biases/LayerNorm, AMP, clipping, and best epoch by validation macro-F1. The completed DAPT run blended **only those three DAPT seeds** with TF-IDF; no earlier transformer probability files were loaded in that run.
+- Lab 5's final-fit blend used word and character TF-IDF plus balanced `LinearSVC(C=0.3)`, character feature weight 2.0, and TF-IDF blend weight 0.7. It retrained the transformer seeds on train + validation for 3, 3 and 2 epochs with a three-epoch schedule, and retrained the SVM on the combined data. Conflicting questions were filtered again, leaving **65,386 rows**. The weight was chosen using earlier validation predictions and is reused for final fit.
+- Lab 5 tested `C=0.1/0.3/1.0`, class weighting, character feature weights and sigmoid calibration. Its tune-selected configuration was `char_2.0`; its check-split score was lower than the original Lab 3 blend's check score. The four-epoch replacement seed did not improve the blend in the saved run.
+- Lab 6 tested k = 3, 5, 10, 20 and weights 0–0.30. Five neighbors with weight 0.05 gave 0.8905 full-validation accuracy versus 0.8901 for the Lab 5 train-only baseline, but was worse on the tune subset; the tune-selected weight was 0.0.
+- Lab 7's later final-fit run selected a medical blend weight of 0.10 and epoch 3. The earlier train-only submission run selected 0.20 and epoch 2. Both used one vioBERT seed; do not infer the effect of final fit alone by comparing those leaderboard scores.
+- Lab 8 fine-tuned three vioBERT seeds with `3e-5`, then averaged them with the same Lab 5 TF-IDF recipe. All three validation seeds selected epoch 3; final fit used the previously fixed 3/3/2 epoch schedule to mirror Lab 5.
+- Lab 9 covers heavy word / light character TF-IDF, a small fine-tuning and class-weighting comparison, grouped folds with out-of-fold label review, and optional semantic retrieval using mean-pooled DAPT embeddings. It writes train-only candidates, not a replica of the train + validation final fit. Its fold models start from original MARBERTv2, not the existing DAPT checkpoint, because that checkpoint was adapted on the training text that would include fold holdouts. GPU sections have not been validated locally. The notebook starts with all experiment switches enabled and `SMOKE_TEST=True`; the student's running Kaggle settings may differ.
 
-## 5. Results so far (validation)
+## Validation results recorded so far
 
-| Model | Accuracy | Macro-F1 |
-|---|---|---|
+These are validation results, **not** Kaggle scores. The validation data and model-selection conditions vary by row.
+
+| Model or blend | Accuracy | Macro-F1 |
+|---|---:|---:|
 | Majority class | 0.1373 | 0.0242 |
-| Lab 1 baseline: TF-IDF word 1-2 grams + class-balanced LinearSVC | 0.8602 | 0.8399 |
-| Lab 2 MARBERTv2, 4 epochs (first run) | 0.8785 | 0.8586 |
+| Lab 1 word TF-IDF baseline, balanced LinearSVC | 0.8602 | 0.8399 |
 | Lab 2 MARBERTv2, 3 epochs | 0.8788 | 0.8599 |
 | Lab 2 CAMeLBERT-mix, 3 epochs | 0.8737 | 0.8545 |
-| Lab 3 smoke test, `bert-large-arabertv2` (2,000 rows, 1 epoch) | 0.1643 | 0.0893 |
-| Lab 3 smoke test, `bert-large-arabertv02-twitter` (2,000 rows, 1 epoch) | 0.7352 | 0.6011 |
+| Lab 3 DAPT MARBERTv2, three seeds averaged | 0.8854 | 0.8655 |
+| Lab 3 word + character TF-IDF SVM | 0.8687 | 0.8494 |
+| Lab 3 three DAPT seeds + TF-IDF, weight 0.70 | 0.8905 | 0.8716 |
+| Lab 5 train-only selected `char_2.0` blend | 0.8901 | 0.8712 |
+| Lab 8 three vioBERT seeds + TF-IDF | 0.8901 | 0.8700 |
 
-- The Lab 3 smoke-test numbers are **not comparable**. They come from about 63 weight updates; Lab 2 had about 5,400. They only show the notebook runs end to end. The v2 large model was still at chance level after those updates. It is not yet known whether this is the usual slow start of large models or a Farasa preprocessing problem. The student was asked to check the section 2 examples for `+` segmentation marks and the tokens for `[UNK]`.
-- **Lab 4** (`DAPT_TEXT = 'train'`, about 56,100 questions, 2,000 held out, 2 epochs, 8 minutes per epoch): held-out perplexity 64.4 before, 20.3 after epoch 1, 17.3 after epoch 2.
-- **Per-class F1, baseline then MARBERTv2:**
-  - all classes improved;
-  - the weakest are الطب العام (0.719 then 0.761), أمراض الجهاز التنفسي (0.741 then 0.767) and أمراض الدم (0.678 then 0.701, recall stuck around 0.67).
+- Lab 3's final blend had 796 validation mistakes. Its weaker per-class F1 scores included الطب العام 0.780, أمراض الدم 0.710 and أمراض الجهاز التنفسي 0.789. Categories overlap semantically; inspect actual examples rather than assuming all disagreement means an incorrect label.
+- Lab 8's validation comparison without the nine exact overlaps was 0.8905 accuracy / 0.8716 macro-F1 for the Lab 5 train-only blend and 0.8903 / 0.8703 for the vioBERT blend.
+- Lab 4 used training text only for DAPT, with about 56,100 training questions and 2,000 held out, and reported held-out perplexity 64.4 before, 20.3 after epoch 1, and 17.3 after epoch 2. Lower MLM perplexity does not itself establish downstream classification improvement.
+- Earlier speculative gain estimates and noise ranges were not measured in this project and should not be represented as guaranteed results.
 
-### Facts the agent has used when explaining results
+## Text preparation
 
-These are for explanations in chat only. They must not be written into the notebooks as conclusions.
+- Lab 1 tested various preprocessing pipelines. Its selected heavy word pipeline replaces punctuation, lowercases, separates Arabic letters and digits, normalizes `ة` and `ى`, applies ISRI stemming, and removes words from its top-ten list. Its word-only final preprocessing experiment scored 0.8590 accuracy and 0.8362 macro-F1.
+- Later MARBERT/vioBERT training and DAPT instead use `light_clean`: remove diacritics and tatweel, collapse letters repeated three or more times, separate adjacent Arabic letters and digits, and normalize whitespace. They retain punctuation and do not apply Lab 1 stemming or `ة`/`ى` normalization. Their tokenizers further process the text.
+- Later TF-IDF and lexical retrieval apply the same light cleaning followed by punctuation-to-space and lowercase. Lab 9 compares a heavy word branch with a light character branch.
+- Some AraBERT v2 experiments in Lab 3 use the model's preprocessing and Farasa segmentation; this is separate from the MARBERT recipe.
 
-- Validation noise is about ±0.4–0.5 macro-F1 points (7,267 rows). Seed-to-seed variance is about ±0.3–0.5.
-- 3 epochs were as good as 4.
-- Expected gains discussed with the student, typical ranges rather than measurements:
-  - seed averaging: +0.5 to +1.0;
-  - Lab 3 recipe for MARBERT: +0.2 to +0.5;
-  - final fit on train + validation: +0.3 to +0.5 on test, which can't be measured on validation;
-  - domain-adaptive pretraining: +0.3 to +1.0.
-- Judged not worth it: more epochs, a longer max_len, more text cleaning for the transformers.
-- Domain-adaptive pretraining on the test text (`DAPT_TEXT = 'all'`) is a gray area. The student should ask the instructor first. The default, `'train'`, keeps validation an honest estimate.
+## Checkpoint provenance and leakage
 
-## 6. Open tasks, in order
+The default Lab 7/8 checkpoint, `Vionex-digital/vioBERT-v3`, is a MARBERTv2 model further pretrained on medical text. Its [model card](https://huggingface.co/Vionex-digital/vioBERT-v3) identifies an Altibbi-derived AHD corpus in pretraining. This assignment's questions also come from Altibbi; overlap with the assignment validation/test questions is possible and was not ruled out. The model card's exclusion of its own benchmark splits does not establish exclusion of this competition's splits. Ask the instructor and check the competition rules before relying on or submitting results from this checkpoint. The student has already submitted Lab 7 and Lab 8 results; preserve that history.
 
-1. **Lab 4:** commit it with `SMOKE_TEST = False`, then check that the Output tab of the version holds `MARBERTv2-dapt/model.safetensors`.
-2. **Lab 3 run 1:** confirm whether the full commit (large models + MARBERTv2 × 3) was done. If not, run it: about 3.3 hours.
-3. **Lab 3 run 2:**
-   - comment out the entries trained in run 1 and uncomment the three `MARBERTv2-dapt` entries;
-   - attach the Lab 4 output, the Lab 3 run 1 output and the Lab 2 output;
-   - commit.
+Avoid using competition test text for DAPT or pseudo-labeling without explicit permission under the competition and instructor rules. Using a different model or a fresh validation split does not automatically remove overlap in an external pretrained checkpoint.
 
-   The fair comparison is `MARBERTv2-dapt, 3 seeds averaged` against `MARBERTv2, 3 seeds averaged`.
-4. Read the results with the student. Add facts and numbers (no conclusions) to the README, where results are still "will be added here".
-5. Optional, if time allows:
-   - a `FINAL_FIT` switch that retrains on train + validation with the chosen epochs and blend weight (discussed, **not implemented**);
-   - more DAPT epochs;
-   - running Lab 1 section 7.
-6. Help the student choose the final Kaggle submission, most likely `submission_blend.csv` from the last Lab 3 run.
-7. Commit to git only when the student asks.
+## Kaggle workflow and local environment
 
-## 7. Oral-exam topics the student was pointed to
+- Create a Kaggle notebook and attach the competition data plus required committed notebook outputs with Add Input. Select a GPU for transformer experiments and turn Internet on if models/packages need downloading.
+- Only **Save Version → Save & Run All** produces a committed version whose output can be attached or downloaded later. Reattach a notebook input after a new commit because attachments are version-pinned.
+- The local workspace is Windows/PowerShell and uses `uv` / `.venv`. The current `.venv` successfully ran pandas, scikit-learn, SciPy, NLTK and CPU smoke tests using synthetic predictions; it lacked PyTorch when last checked. GPU notebook paths still require a Kaggle smoke run. Earlier handoff claims that all Python was blocked are outdated.
+- No `.npy` prediction arrays or Lab 5/Lab 8 submission CSVs were present in the repo at this update. They are Kaggle output artifacts. Saved notebook outputs contain metrics and printed filenames, not necessarily the files themselves.
+- `farasa-api.qcri.org` was unreachable from Kaggle. Lab 3 source includes a GitHub mirror for the farasapy jars for AraBERT v2 segmentation.
 
-- Why AraBERT v2 needs Farasa segmentation and v02 does not.
-- Gradient accumulation, label smoothing, no weight decay on LayerNorm and biases, the collapse check.
-- Why averaging seeds helps; why runs of one model count once in the blend.
-- Masked-language modelling (15% of tokens chosen; 80% `[MASK]`, 10% random, 10% unchanged), perplexity, why the held-out masks are fixed.
-- Why the pooler is copied back when saving the Lab 4 model.
-- Why `DAPT_TEXT = 'train'` keeps the validation score honest.
-- What the `UNEXPECTED` and `MISSING` weight reports mean when loading a model into a different architecture.
+## Next steps
+
+1. The student is running Lab 9. When they attach the executed notebook, inspect settings, errors, all output tables, and generated filenames. Explain baseline vs changed models, tune vs check and train-only vs final-fit scope. Do not invent results from the currently unexecuted local notebook.
+2. Compare promising changes using the same validation rows, both accuracy and macro-F1, and the competition's actual ranking metric. The validation set has already been reused; prefer consistent effects across folds or a fresh holdout to tiny gains on a single split. Fold MARBERT results are not directly comparable to DAPT models as if only the split changed.
+3. If one approach is promising, discuss or implement a controlled final fit on train + validation, preserving the existing 0.88116 submission as a fallback. Avoid automatic changes to labels based solely on model confidence.
+4. Help the student document factual results in the README and prepare their own notebook conclusions and oral-exam explanations. Do not commit unless asked.
+
+## Oral exam topics
+
+- Light vs heavy Arabic preprocessing; why TF-IDF and pretrained transformers may need different treatment.
+- Word/character TF-IDF, LinearSVC decision scores, softmax vs calibrated probabilities, and blend weights.
+- Fine-tuning, DAPT/MLM, warmup, AdamW, label smoothing, AMP, gradient clipping, seeds and ensembling.
+- Validation leakage, exact/near duplicates, cross-validation, out-of-fold predictions, train-only vs train + validation final fit, and leaderboard uncertainty.
+- Why model provenance matters, including the possible vioBERT/Altibbi overlap.
+- Why AraBERT v2 may require Farasa segmentation and how to interpret expected `MISSING`/`UNEXPECTED` weights when switching model heads.
