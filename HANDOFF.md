@@ -1,6 +1,6 @@
 # Handoff: Arabic medical question classification (HW1)
 
-Working handoff for a coding agent or student continuing the project. Updated 4 Dec 2026. It records the repository state, the experiments, and the competition scores reported by the student. The diagnostic notebook is currently running on Kaggle; its results have not been provided yet.
+Working handoff for a coding agent or student continuing the project. Updated 5 Dec 2026. It records the repository state, the experiments, and the competition scores reported by the student. Labs 9 and 10 have now run; the student reported leaderboard scores for both Lab 10 submissions.
 
 ## Assignment and working rules
 
@@ -26,12 +26,14 @@ These scores were reported by the student; the repo does not contain Kaggle's sc
 | Submission / approach | Reported Kaggle score | Notes |
 |---|---:|---|
 | `submission_blend.csv` from the DAPT run of Lab 3 | 0.88076 | Three DAPT MARBERTv2 seeds plus TF-IDF; TF-IDF weight 0.70. |
-| `submission_lab5_final_fit.csv` | **0.88116** | Highest student-reported score so far. Three DAPT MARBERT seeds plus Lab 5 TF-IDF, refit on train + validation. |
+| `submission_lab5_final_fit.csv` | 0.88116 | Three DAPT MARBERT seeds plus Lab 5 TF-IDF, refit on train + validation. |
 | `submission_lab7_medical_with_lab5_final.csv` | 0.87958 | An earlier run blended train-only single-seed vioBERT with Lab 5 final-fit predictions. |
 | `submission_lab7_medical_final_fit_blend.csv` | 0.88113 | A later run combined a train + validation vioBERT model with Lab 5 final-fit predictions. Its selected epoch and weight differ from the earlier Lab 7 run, so the scores are not an isolated comparison of final fitting. |
 | `submission_lab8_viobert_final_fit.csv` | 0.87922 | Three vioBERT seeds plus TF-IDF, fit on train + validation. |
+| `submission_lab10_light_final.csv` | 0.88050 | Newly retrained DAPT seeds plus light-word/light-character TF-IDF, fit on train + validation. |
+| `submission_lab10_heavy_final.csv` | **0.88278** | Highest student-reported score so far. The same newly retrained DAPT seeds plus heavy-word/light-character TF-IDF, fit on train + validation. |
 
-Keep the Lab 5 final-fit submission as the current best reported reference. A Kaggle public leaderboard can use only part of the test set; small score differences should not be treated as conclusive. Confirm the competition's final-submission selection rules before the deadline.
+Keep the Lab 10 heavy final-fit submission as the current best reported reference, with Lab 5 as a fallback. A Kaggle public leaderboard can use only part of the test set; small score differences should not be treated as conclusive. Confirm the competition's final-submission selection rules before the deadline.
 
 ## Notebooks and current state
 
@@ -41,11 +43,12 @@ Keep the Lab 5 final-fit submission as the current best reported reference. A Ka
 | 2 | `HW1_transformer_kaggle.ipynb` | Source notebook for MARBERTv2/CAMeLBERT fine-tuning and ensemble. The local copy currently has no saved outputs. Earlier validation results are below. |
 | 3 | `HW1_large_models_kaggle.ipynb` | The current local notebook contains the executed three-seed DAPT run and outputs. The Kaggle committed version supplied the `MARBERTv2-dapt-s{42,43,44}_val_probs.npy` and `_test_probs.npy` files used by later labs. An earlier separate model-blending run was reported by the student to perform worse than the DAPT seeds + TF-IDF blend; its detailed scores were not supplied. |
 | 4 | `HW1_dapt_kaggle.ipynb` | Source for continued masked-language-model pretraining of MARBERTv2. The local notebook has no saved outputs, but the committed Kaggle model was successfully attached and used by later runs. |
-| 5 | `HW1_improved_blend_kaggle.ipynb` | Executed. Tests SVM settings, calibration, four-epoch DAPT and optional final fit. Its final-fit submission is the current best. The committed Kaggle output contains `lab5_selected_val_probs.npy`, `lab5_selected_test_probs.npy`, and `lab5_final_test_probs.npy`. |
+| 5 | `HW1_improved_blend_kaggle.ipynb` | Executed. Tests SVM settings, calibration, four-epoch DAPT and optional final fit. Its final-fit submission scored 0.88116. The committed Kaggle output contains `lab5_selected_val_probs.npy`, `lab5_selected_test_probs.npy`, and `lab5_final_test_probs.npy`. |
 | 6 | `HW1_retrieval_kaggle.ipynb` | Executed word/character TF-IDF nearest-neighbor experiment. Selected retrieval weight was 0.0; the generated final-fit retrieval submission therefore has the same predictions as its Lab 5 final-fit input. |
 | 7 | `HW1_medical_checkpoint_kaggle.ipynb` | Executed single-seed `Vionex-digital/vioBERT-v3`, train-only and final-fit blends. Both leaderboard submissions scored below Lab 5. See the checkpoint provenance warning below. |
 | 8 | `HW1_viobert_three_seeds_kaggle.ipynb` | Executed three-seed vioBERT replacement and final fit; its final-fit submission scored 0.87922. |
-| 9 | `HW1_diagnostics_kaggle.ipynb` | Student is currently running it on Kaggle. The local notebook has no outputs yet. Wait for the student to add the completed notebook before reporting results. |
+| 9 | `HW1_diagnostics_kaggle.ipynb` | Executed with all four experiment switches enabled and `SMOKE_TEST=False`. Results and filenames are recorded below. |
+| 10 | `HW1_heavy_tfidf_final_kaggle.ipynb` | Executed final fit with `SMOKE_TEST=False`; `ACCELERATOR='auto'` selected a Tesla T4 GPU. Light scored 0.88050; heavy scored 0.88278, the best reported score. TPU support exists but this run did not exercise it. |
 
 ### Notebook details and saved artifacts
 
@@ -55,7 +58,10 @@ Keep the Lab 5 final-fit submission as the current best reported reference. A Ka
 - Lab 6 tested k = 3, 5, 10, 20 and weights 0–0.30. Five neighbors with weight 0.05 gave 0.8905 full-validation accuracy versus 0.8901 for the Lab 5 train-only baseline, but was worse on the tune subset; the tune-selected weight was 0.0.
 - Lab 7's later final-fit run selected a medical blend weight of 0.10 and epoch 3. The earlier train-only submission run selected 0.20 and epoch 2. Both used one vioBERT seed; do not infer the effect of final fit alone by comparing those leaderboard scores.
 - Lab 8 fine-tuned three vioBERT seeds with `3e-5`, then averaged them with the same Lab 5 TF-IDF recipe. All three validation seeds selected epoch 3; final fit used the previously fixed 3/3/2 epoch schedule to mirror Lab 5.
-- Lab 9 covers heavy word / light character TF-IDF, a small fine-tuning and class-weighting comparison, grouped folds with out-of-fold label review, and optional semantic retrieval using mean-pooled DAPT embeddings. It writes train-only candidates, not a replica of the train + validation final fit. Its fold models start from original MARBERTv2, not the existing DAPT checkpoint, because that checkpoint was adapted on the training text that would include fold holdouts. GPU sections have not been validated locally. The notebook starts with all experiment switches enabled and `SMOKE_TEST=True`; the student's running Kaggle settings may differ.
+- Lab 9 compared heavy word / light character TF-IDF with light word / light character TF-IDF. The full-validation blends scored respectively 0.8916 accuracy / 0.8732 macro-F1 and 0.8901 / 0.8712. The heavy option scored 0.8907 on tune and 0.8924 on check, versus 0.8902 and 0.8899 for the light option. The saved `submission_lab9_tfidf_train_only.csv` uses training data only, unlike the Lab 5 final fit.
+- Lab 9 also tried replacing one of three DAPT seeds with alternative fine-tuning settings. The class-weighted variant scored 0.8916 / 0.8732 on full validation but was below the baseline on the tune subset; the baseline recipe was selected on tune. Three grouped out-of-fold models, trained from original MARBERTv2 on roughly two-thirds of training data each, had overall OOF accuracy 0.8750 and macro-F1 0.8585. They generated `lab9_oof_label_review.csv` for human review; a confident disagreement is not proof of a wrong label. The semantic retrieval experiment selected weight 0.0 on tune. Four train-only submission files were generated.
+- Lab 10 fit both the Lab 9 heavy-word/light-character and light-word/light-character TF-IDF models on 65,386 combined train + validation rows after conflict filtering. It retrained DAPT seeds 42/43/44 for 3/3/2 epochs with a three-epoch schedule and the Lab 5 recipe. It blends the same new seed average into both TF-IDF variants at TF-IDF weight 0.7; their test labels differ on **46 of 7,267** rows. The student reported scores of 0.88278 for `submission_lab10_heavy_final.csv` and 0.88050 for `submission_lab10_light_final.csv`. These final-fit models have no independent validation score. The newly retrained seeds may differ from the original Lab 5 final-fit seeds.
+- Lab 10 saves `lab10_dapt_s{42,43,44}_test_probs.npy`, `lab10_dapt_seed_average_test_probs.npy`, both SVM test-probability arrays and both blend-probability arrays. These can be reused from the committed Kaggle output if available. The code supports one TPU device through PyTorch/XLA, but only the CUDA/Tesla T4 path is evidenced by the completed run.
 
 ## Validation results recorded so far
 
@@ -72,6 +78,7 @@ These are validation results, **not** Kaggle scores. The validation data and mod
 | Lab 3 three DAPT seeds + TF-IDF, weight 0.70 | 0.8905 | 0.8716 |
 | Lab 5 train-only selected `char_2.0` blend | 0.8901 | 0.8712 |
 | Lab 8 three vioBERT seeds + TF-IDF | 0.8901 | 0.8700 |
+| Lab 9 three DAPT seeds + heavy-word/light-character TF-IDF | 0.8916 | 0.8732 |
 
 - Lab 3's final blend had 796 validation mistakes. Its weaker per-class F1 scores included الطب العام 0.780, أمراض الدم 0.710 and أمراض الجهاز التنفسي 0.789. Categories overlap semantically; inspect actual examples rather than assuming all disagreement means an incorrect label.
 - Lab 8's validation comparison without the nine exact overlaps was 0.8905 accuracy / 0.8716 macro-F1 for the Lab 5 train-only blend and 0.8903 / 0.8703 for the vioBERT blend.
@@ -96,14 +103,14 @@ Avoid using competition test text for DAPT or pseudo-labeling without explicit p
 - Create a Kaggle notebook and attach the competition data plus required committed notebook outputs with Add Input. Select a GPU for transformer experiments and turn Internet on if models/packages need downloading.
 - Only **Save Version → Save & Run All** produces a committed version whose output can be attached or downloaded later. Reattach a notebook input after a new commit because attachments are version-pinned.
 - The local workspace is Windows/PowerShell and uses `uv` / `.venv`. The current `.venv` successfully ran pandas, scikit-learn, SciPy, NLTK and CPU smoke tests using synthetic predictions; it lacked PyTorch when last checked. GPU notebook paths still require a Kaggle smoke run. Earlier handoff claims that all Python was blocked are outdated.
-- No `.npy` prediction arrays or Lab 5/Lab 8 submission CSVs were present in the repo at this update. They are Kaggle output artifacts. Saved notebook outputs contain metrics and printed filenames, not necessarily the files themselves.
+- No `.npy` prediction arrays or Lab 5/Lab 8/Lab 10 submission CSVs were present in the repo at this update. They are Kaggle output artifacts. Saved notebook outputs contain metrics and printed filenames, not necessarily the files themselves.
 - `farasa-api.qcri.org` was unreachable from Kaggle. Lab 3 source includes a GitHub mirror for the farasapy jars for AraBERT v2 segmentation.
 
 ## Next steps
 
-1. The student is running Lab 9. When they attach the executed notebook, inspect settings, errors, all output tables, and generated filenames. Explain baseline vs changed models, tune vs check and train-only vs final-fit scope. Do not invent results from the currently unexecuted local notebook.
+1. Preserve the best reported candidate, `submission_lab10_heavy_final.csv` at **0.88278**, and the Lab 5 final-fit candidate at 0.88116 as a fallback. Confirm the competition's final-submission selection rules before the deadline.
 2. Compare promising changes using the same validation rows, both accuracy and macro-F1, and the competition's actual ranking metric. The validation set has already been reused; prefer consistent effects across folds or a fresh holdout to tiny gains on a single split. Fold MARBERT results are not directly comparable to DAPT models as if only the split changed.
-3. If one approach is promising, discuss or implement a controlled final fit on train + validation, preserving the existing 0.88116 submission as a fallback. Avoid automatic changes to labels based solely on model confidence.
+3. If desired, review the Lab 9 OOF disagreement file manually. Avoid automatic changes to labels based solely on model confidence.
 4. Help the student document factual results in the README and prepare their own notebook conclusions and oral-exam explanations. Do not commit unless asked.
 
 ## Oral exam topics
