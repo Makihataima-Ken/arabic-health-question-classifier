@@ -1,6 +1,6 @@
 # Handoff: Arabic medical question classification (HW1)
 
-Working handoff for a coding agent or student continuing the project. Updated 5 Dec 2026. It records the repository state, the experiments, and the competition scores reported by the student. Labs 9 and 10 have now run; the student reported leaderboard scores for both Lab 10 submissions.
+Working handoff for a coding agent or student continuing the project. Updated 5 Dec 2026. It records the repository state, the experiments, and the competition scores reported by the student. Labs 9, 10 and 11 have now run; the student reported leaderboard scores for both Lab 10 submissions and Lab 11's selected submission.
 
 ## Assignment and working rules
 
@@ -32,8 +32,9 @@ These scores were reported by the student; the repo does not contain Kaggle's sc
 | `submission_lab8_viobert_final_fit.csv` | 0.87922 | Three vioBERT seeds plus TF-IDF, fit on train + validation. |
 | `submission_lab10_light_final.csv` | 0.88050 | Newly retrained DAPT seeds plus light-word/light-character TF-IDF, fit on train + validation. |
 | `submission_lab10_heavy_final.csv` | **0.88278** | Highest student-reported score so far. The same newly retrained DAPT seeds plus heavy-word/light-character TF-IDF, fit on train + validation. |
+| `submission_lab11_selected.csv` | **0.88375** | Current best reported score. Lab 11's selected retuned heavy TF-IDF/DAPT log blend, fit on train + validation. |
 
-Keep the Lab 10 heavy final-fit submission as the current best reported reference, with Lab 5 as a fallback. A Kaggle public leaderboard can use only part of the test set; small score differences should not be treated as conclusive. Confirm the competition's final-submission selection rules before the deadline.
+Keep the Lab 11 selected final-fit submission as the current best reported reference, with Lab 10 heavy and Lab 5 as fallbacks. A Kaggle public leaderboard can use only part of the test set; small score differences should not be treated as conclusive. Confirm the competition's final-submission selection rules before the deadline.
 
 ## Notebooks and current state
 
@@ -48,7 +49,8 @@ Keep the Lab 10 heavy final-fit submission as the current best reported referenc
 | 7 | `HW1_medical_checkpoint_kaggle.ipynb` | Executed single-seed `Vionex-digital/vioBERT-v3`, train-only and final-fit blends. Both leaderboard submissions scored below Lab 5. See the checkpoint provenance warning below. |
 | 8 | `HW1_viobert_three_seeds_kaggle.ipynb` | Executed three-seed vioBERT replacement and final fit; its final-fit submission scored 0.87922. |
 | 9 | `HW1_diagnostics_kaggle.ipynb` | Executed with all four experiment switches enabled and `SMOKE_TEST=False`. Results and filenames are recorded below. |
-| 10 | `HW1_heavy_tfidf_final_kaggle.ipynb` | Executed final fit with `SMOKE_TEST=False`; `ACCELERATOR='auto'` selected a Tesla T4 GPU. Light scored 0.88050; heavy scored 0.88278, the best reported score. TPU support exists but this run did not exercise it. |
+| 10 | `HW1_heavy_tfidf_final_kaggle.ipynb` | Executed final fit with `SMOKE_TEST=False`; `ACCELERATOR='auto'` selected a Tesla T4 GPU. Light scored 0.88050; heavy scored 0.88278. TPU support exists but this run did not exercise it. |
+| 11 | `HW1_tfidf_tuning_kaggle.ipynb` | Executed uncommitted Kaggle version with `SMOKE_TEST=False`. CPU-only retuning of the heavy TF-IDF part used grouped 5-fold CV on train for `C`, character weight and feature variants, then temperature and blend selection on validation tune/check, before final fitting with Lab 10's saved final-fit DAPT seed average. Its tune-selected recipe was the `heavy_C0.2_cw1.0` lexical model, temperature scaling, and a log blend with TF-IDF weight 0.30. It reproduced Lab 10 heavy final probabilities exactly and saved `submission_lab11_selected.csv`, reported at 0.88375. |
 
 ### Notebook details and saved artifacts
 
@@ -62,6 +64,7 @@ Keep the Lab 10 heavy final-fit submission as the current best reported referenc
 - Lab 9 also tried replacing one of three DAPT seeds with alternative fine-tuning settings. The class-weighted variant scored 0.8916 / 0.8732 on full validation but was below the baseline on the tune subset; the baseline recipe was selected on tune. Three grouped out-of-fold models, trained from original MARBERTv2 on roughly two-thirds of training data each, had overall OOF accuracy 0.8750 and macro-F1 0.8585. They generated `lab9_oof_label_review.csv` for human review; a confident disagreement is not proof of a wrong label. The semantic retrieval experiment selected weight 0.0 on tune. Four train-only submission files were generated.
 - Lab 10 fit both the Lab 9 heavy-word/light-character and light-word/light-character TF-IDF models on 65,386 combined train + validation rows after conflict filtering. It retrained DAPT seeds 42/43/44 for 3/3/2 epochs with a three-epoch schedule and the Lab 5 recipe. It blends the same new seed average into both TF-IDF variants at TF-IDF weight 0.7; their test labels differ on **46 of 7,267** rows. The student reported scores of 0.88278 for `submission_lab10_heavy_final.csv` and 0.88050 for `submission_lab10_light_final.csv`. These final-fit models have no independent validation score. The newly retrained seeds may differ from the original Lab 5 final-fit seeds.
 - Lab 10 saves `lab10_dapt_s{42,43,44}_test_probs.npy`, `lab10_dapt_seed_average_test_probs.npy`, both SVM test-probability arrays and both blend-probability arrays. These can be reused from the committed Kaggle output if available. The code supports one TPU device through PyTorch/XLA, but only the CUDA/Tesla T4 path is evidenced by the completed run.
+- Lab 11's full run selected the retuned `heavy_C0.2_cw1.0` lexical model from its training-only grouped CV. On the reused validation tune/check split, its selected temperature-scaled log blend with Lab 3's DAPT validation average used a TF-IDF weight of 0.30 and scored 0.8927/0.8763 (accuracy/macro-F1) on tune, 0.8913/0.8711 on check, and 0.8920/0.8738 on full validation. Final fitting on 65,386 filtered train + validation rows reproduced Lab 10 heavy exactly, then saved `submission_lab11_selected.csv` and `submission_lab11_features_only.csv`; the selected submission differs from Lab 10 heavy on 78 of 7,267 test labels. The student reported 0.88375 for the selected submission.
 
 ## Validation results recorded so far
 
@@ -79,6 +82,7 @@ These are validation results, **not** Kaggle scores. The validation data and mod
 | Lab 5 train-only selected `char_2.0` blend | 0.8901 | 0.8712 |
 | Lab 8 three vioBERT seeds + TF-IDF | 0.8901 | 0.8700 |
 | Lab 9 three DAPT seeds + heavy-word/light-character TF-IDF | 0.8916 | 0.8732 |
+| Lab 11 selected retuned heavy TF-IDF/DAPT log blend | 0.8920 | 0.8738 |
 
 - Lab 3's final blend had 796 validation mistakes. Its weaker per-class F1 scores included الطب العام 0.780, أمراض الدم 0.710 and أمراض الجهاز التنفسي 0.789. Categories overlap semantically; inspect actual examples rather than assuming all disagreement means an incorrect label.
 - Lab 8's validation comparison without the nine exact overlaps was 0.8905 accuracy / 0.8716 macro-F1 for the Lab 5 train-only blend and 0.8903 / 0.8703 for the vioBERT blend.
@@ -108,7 +112,7 @@ Avoid using competition test text for DAPT or pseudo-labeling without explicit p
 
 ## Next steps
 
-1. Preserve the best reported candidate, `submission_lab10_heavy_final.csv` at **0.88278**, and the Lab 5 final-fit candidate at 0.88116 as a fallback. Confirm the competition's final-submission selection rules before the deadline.
+1. Preserve the best reported candidate, `submission_lab11_selected.csv` at **0.88375**, with `submission_lab10_heavy_final.csv` at 0.88278 and the Lab 5 final-fit candidate at 0.88116 as fallbacks. Confirm the competition's final-submission selection rules before the deadline.
 2. Compare promising changes using the same validation rows, both accuracy and macro-F1, and the competition's actual ranking metric. The validation set has already been reused; prefer consistent effects across folds or a fresh holdout to tiny gains on a single split. Fold MARBERT results are not directly comparable to DAPT models as if only the split changed.
 3. If desired, review the Lab 9 OOF disagreement file manually. Avoid automatic changes to labels based solely on model confidence.
 4. Help the student document factual results in the README and prepare their own notebook conclusions and oral-exam explanations. Do not commit unless asked.
